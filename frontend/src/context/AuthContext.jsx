@@ -8,6 +8,8 @@
  * any component can access without passing props.
  */
 
+/* eslint-disable react-refresh/only-export-components */
+
 import { createContext, useContext, useState, useEffect } from 'react';
 import { mockLogin, mockSignup, mockVerifyOTP, mockResendOTP, initializeDemoAccount } from '../api/mockAuth';
 
@@ -133,26 +135,21 @@ export const AuthProvider = ({ children }) => {
    * 4. Update state (triggers re-render of all components)
    */
   const login = async (email, password) => {
-    try {
-      // Call mock login API
-      const response = await mockLogin(email, password);
-      
-      // Extract data from response
-      const { token: newToken, user: userData } = response;
-      
-      // Store in state (makes data available to all components)
-      setToken(newToken);
-      setUser(userData);
-      
-      // Store in localStorage (survives page refresh)
-      localStorage.setItem('hirehelper_token', newToken);
-      localStorage.setItem('hirehelper_user', JSON.stringify(userData));
-      
-      return response;
-    } catch (error) {
-      // If login fails, throw error so calling component can handle it
-      throw error;
-    }
+    // Call mock login API
+    const response = await mockLogin(email, password);
+    
+    // Extract data from response
+    const { token: newToken, user: userData } = response;
+    
+    // Store in state (makes data available to all components)
+    setToken(newToken);
+    setUser(userData);
+    
+    // Store in localStorage (survives page refresh)
+    localStorage.setItem('hirehelper_token', newToken);
+    localStorage.setItem('hirehelper_user', JSON.stringify(userData));
+    
+    return response;
   };
 
   /**
@@ -169,17 +166,13 @@ export const AuthProvider = ({ children }) => {
    * 3. Returns success message
    */
   const signup = async (userData) => {
-    try {
-      // Call mock signup API
-      const response = await mockSignup(userData);
-      
-      // Note: We don't set token/user here because email isn't verified yet
-      // User will be logged in after OTP verification
-      
-      return response;
-    } catch (error) {
-      throw error;
-    }
+    // Call mock signup API
+    const response = await mockSignup(userData);
+    
+    // Note: We don't set token/user here because email isn't verified yet
+    // User will be logged in after OTP verification
+    
+    return response;
   };
 
   /**
@@ -198,25 +191,21 @@ export const AuthProvider = ({ children }) => {
    * 4. Store token and user data
    */
   const verifyOTP = async (email, otpCode) => {
-    try {
-      // Call mock verify OTP API
-      const response = await mockVerifyOTP(email, otpCode);
-      
-      // Extract data
-      const { token: newToken, user: userData } = response;
-      
-      // Log user in after successful verification
-      setToken(newToken);
-      setUser(userData);
-      
-      // Save to localStorage
-      localStorage.setItem('hirehelper_token', newToken);
-      localStorage.setItem('hirehelper_user', JSON.stringify(userData));
-      
-      return response;
-    } catch (error) {
-      throw error;
-    }
+    // Call mock verify OTP API
+    const response = await mockVerifyOTP(email, otpCode);
+    
+    // Extract data
+    const { token: newToken, user: userData } = response;
+    
+    // Log user in after successful verification
+    setToken(newToken);
+    setUser(userData);
+    
+    // Save to localStorage
+    localStorage.setItem('hirehelper_token', newToken);
+    localStorage.setItem('hirehelper_user', JSON.stringify(userData));
+    
+    return response;
   };
 
   /**
@@ -228,12 +217,8 @@ export const AuthProvider = ({ children }) => {
    * @returns {Promise}
    */
   const resendOTP = async (email) => {
-    try {
-      const response = await mockResendOTP(email);
-      return response;
-    } catch (error) {
-      throw error;
-    }
+    const response = await mockResendOTP(email);
+    return response;
   };
 
   /**
