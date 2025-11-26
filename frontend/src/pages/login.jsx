@@ -268,7 +268,7 @@ const Login = () => {
             <div className="form-options">
               
               
-              <a href="#" className="forgot-password">Forgot password?</a>
+              <Link to="/forgot-password" className="forgot-password">Forgot password?</Link>
             </div>
 
             {/* Sign In Button */}

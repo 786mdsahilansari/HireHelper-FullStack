@@ -1,7 +1,8 @@
-import { useState } from 'react';
+import { useState, useEffect, useRef } from 'react';
 import { Link, useNavigate, useLocation } from 'react-router-dom';
 import toast from 'react-hot-toast';
 import { useAuth } from '../context/AuthContext';
+import { getNotifications, getUnreadCount, markAsRead, deleteNotification } from '../api/notificationAPI';
 import './dashboard.css';
 
 const Dashboard = ({ children }) => {
@@ -9,6 +10,13 @@ const Dashboard = ({ children }) => {
   const location = useLocation();
   const { user: currentUser, logout: authLogout } = useAuth(); // Get user data and logout from context
   const [searchQuery, setSearchQuery] = useState('');
+  
+  // Notification state
+  const [notifications, setNotifications] = useState([]);
+  const [unreadCount, setUnreadCount] = useState(0);
+  const [showNotifications, setShowNotifications] = useState(false);
+  const [loadingNotifications, setLoadingNotifications] = useState(false);
+  const notificationRef = useRef(null);
   
   // Determine active menu based on current path
   const getActiveMenu = () => {
@@ -23,6 +31,26 @@ const Dashboard = ({ children }) => {
   
   const activeMenu = getActiveMenu();
 
+  // Get page title and subtitle based on active menu
+  const getPageInfo = () => {
+    switch (activeMenu) {
+      case 'tasks':
+        return { title: 'My Tasks', subtitle: 'Manage your posted tasks' };
+      case 'requests':
+        return { title: 'Requests', subtitle: 'View requests from helpers' };
+      case 'my-requests':
+        return { title: 'My Requests', subtitle: 'Tasks you applied for' };
+      case 'add-task':
+        return { title: 'Add Task', subtitle: 'Create a new task' };
+      case 'settings':
+        return { title: 'Settings', subtitle: 'Manage your account' };
+      default:
+        return { title: 'Feed', subtitle: 'Find tasks that need help' };
+    }
+  };
+
+  const pageInfo = getPageInfo();
+
   // Get user data from context (real logged-in user)
   const user = {
     name: currentUser?.name || 'User',
@@ -30,87 +58,98 @@ const Dashboard = ({ children }) => {
     initials: currentUser?.name ? currentUser.name.split(' ').map(n => n[0]).join('').toUpperCase() : 'U'
   };
 
-  // Mock task data
-  const tasks = [
-    {
-      id: 1,
-      title: 'Deep House Cleaning',
-      description: 'Need professional cleaning service for a 3-bedroom apartment. Deep cleaning required, including kitchen and bathrooms.',
-      category: 'cleaning',
-      date: 'Jul 3',
-      fullDate: 'Jul 5, 2024',
-      time: '9:00 AM - 1:00 PM',
-      location: 'Seattle, WA',
-      price: '$120',
-      provider: { name: 'Jennifer Smith', initials: 'JS' },
-      image: 'https://images.unsplash.com/photo-1581578731548-c64695cc6952?w=400&h=250&fit=crop'
-    },
-    {
-      id: 2,
-      title: 'Garden Landscaping',
-      description: 'Looking for help with backyard garden redesign. Planting, pruning, and general cleanup required.',
-      category: 'gardening',
-      date: 'Jul 3',
-      fullDate: 'Jul 6, 2024',
-      time: '10:00 AM - 3:00 PM',
-      location: 'Portland, OR',
-      price: '$150',
-      provider: { name: 'Michael Brown', initials: 'MB' },
-      image: 'https://images.unsplash.com/photo-1558904541-efa843a96f01?w=400&h=250&fit=crop'
-    },
-    {
-      id: 3,
-      title: 'Room Painting Project',
-      description: 'Need help painting two bedrooms. Paint and supplies provided. Looking for someone with painting experience.',
-      category: 'painting',
-      date: 'Jul 3',
-      fullDate: 'Jul 7, 2024',
-      time: '8:00 AM - 5:00 PM',
-      location: 'Redmond, WA',
-      price: '$200',
-      provider: { name: 'Emily Chen', initials: 'EC' },
-      image: 'https://images.unsplash.com/photo-1589939705384-5185137a7f0f?w=400&h=250&fit=crop'
-    },
-    {
-      id: 4,
-      title: 'Furniture Assembly',
-      description: 'Need help assembling IKEA furniture. Multiple pieces including bed frame, dresser, and bookshelf.',
-      category: 'assembly',
-      date: 'Jul 3',
-      fullDate: 'Jul 8, 2024',
-      time: '2:00 PM - 6:00 PM',
-      location: 'Bellevue, WA',
-      price: '$100',
-      provider: { name: 'David Lee', initials: 'DL' },
-      image: 'https://images.unsplash.com/photo-1556912173-46c336c7fd55?w=400&h=250&fit=crop'
-    },
-    {
-      id: 5,
-      title: 'Plumbing Repair',
-      description: 'Kitchen sink leaking. Need experienced plumber for quick repair. Parts may need to be purchased.',
-      category: 'plumbing',
-      date: 'Jul 3',
-      fullDate: 'Jul 9, 2024',
-      time: '1:00 PM - 4:00 PM',
-      location: 'Seattle, WA',
-      price: '$180',
-      provider: { name: 'Robert Wilson', initials: 'RW' },
-      image: 'https://images.unsplash.com/photo-1607472586893-edb57bdc0e39?w=400&h=250&fit=crop'
-    },
-    {
-      id: 6,
-      title: 'Electrical Work',
-      description: 'Need to install new light fixtures in living room and bedroom. Fixtures provided.',
-      category: 'electrical',
-      date: 'Jul 3',
-      fullDate: 'Jul 10, 2024',
-      time: '10:00 AM - 2:00 PM',
-      location: 'Tacoma, WA',
-      price: '$160',
-      provider: { name: 'Sarah Johnson', initials: 'SJ' },
-      image: 'https://images.unsplash.com/photo-1621905251918-48416bd8575a?w=400&h=250&fit=crop'
+  // Fetch unread count on mount and periodically
+  useEffect(() => {
+    fetchUnreadCount();
+    // Poll for new notifications every 30 seconds
+    const interval = setInterval(fetchUnreadCount, 30000);
+    return () => clearInterval(interval);
+  }, []);
+
+  // Close notification dropdown when clicking outside
+  useEffect(() => {
+    const handleClickOutside = (event) => {
+      if (notificationRef.current && !notificationRef.current.contains(event.target)) {
+        setShowNotifications(false);
+      }
+    };
+
+    if (showNotifications) {
+      document.addEventListener('mousedown', handleClickOutside);
     }
-  ];
+
+    return () => {
+      document.removeEventListener('mousedown', handleClickOutside);
+    };
+  }, [showNotifications]);
+
+  // Fetch unread count
+  const fetchUnreadCount = async () => {
+    try {
+      const data = await getUnreadCount();
+      setUnreadCount(data.count);
+    } catch (error) {
+      console.error('Error fetching unread count:', error);
+    }
+  };
+
+  // Fetch all notifications
+  const fetchNotifications = async () => {
+    setLoadingNotifications(true);
+    try {
+      const data = await getNotifications();
+      setNotifications(data.notifications);
+    } catch (error) {
+      console.error('Error fetching notifications:', error);
+      toast.error('Failed to load notifications');
+    } finally {
+      setLoadingNotifications(false);
+    }
+  };
+
+  // Toggle notification dropdown
+  const handleNotificationClick = () => {
+    setShowNotifications(!showNotifications);
+    if (!showNotifications) {
+      fetchNotifications();
+    }
+  };
+
+  // Mark notification as read
+  const handleMarkAsRead = async (notificationId) => {
+    try {
+      await markAsRead(notificationId);
+      // Update local state
+      setNotifications(notifications.map(n => 
+        n._id === notificationId ? { ...n, isRead: true } : n
+      ));
+      setUnreadCount(Math.max(0, unreadCount - 1));
+    } catch (error) {
+      console.error('Error marking notification as read:', error);
+    }
+  };
+
+  // Delete notification
+  const handleDeleteNotification = async (notificationId, isRead, event) => {
+    // Stop event propagation to prevent notification click
+    event.stopPropagation();
+    
+    try {
+      await deleteNotification(notificationId);
+      // Update local state - remove the deleted notification
+      setNotifications(notifications.filter(n => n._id !== notificationId));
+      
+      // Update unread count if the deleted notification was unread
+      if (!isRead) {
+        setUnreadCount(Math.max(0, unreadCount - 1));
+      }
+      
+      toast.success('Notification deleted');
+    } catch (error) {
+      console.error('Error deleting notification:', error);
+      toast.error('Failed to delete notification');
+    }
+  };
 
   const handleLogout = () => {
     // Call logout function from AuthContext
@@ -227,8 +266,8 @@ const Dashboard = ({ children }) => {
         {/* Top Bar */}
         <header className="top-bar">
           <div className="page-header">
-            <h1 className="page-title">Feed</h1>
-            <p className="page-subtitle">Find tasks that need help</p>
+            <h1 className="page-title">{pageInfo.title}</h1>
+            <p className="page-subtitle">{pageInfo.subtitle}</p>
           </div>
           <div className="top-bar-actions">
             <div className="search-bar">
@@ -242,12 +281,62 @@ const Dashboard = ({ children }) => {
                 onChange={(e) => setSearchQuery(e.target.value)}
               />
             </div>
-            <button className="notification-btn">
-              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor">
-                <path d="M15 17h5l-1.405-1.405A2.032 2.032 0 0118 14.158V11a6.002 6.002 0 00-4-5.659V5a2 2 0 10-4 0v.341C7.67 6.165 6 8.388 6 11v3.159c0 .538-.214 1.055-.595 1.436L4 17h5m6 0v1a3 3 0 11-6 0v-1m6 0H9" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"/>
-              </svg>
-              <span className="notification-dot"></span>
-            </button>
+            <div className="notification-container" ref={notificationRef}>
+              <button className="notification-btn" onClick={handleNotificationClick}>
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor">
+                  <path d="M15 17h5l-1.405-1.405A2.032 2.032 0 0118 14.158V11a6.002 6.002 0 00-4-5.659V5a2 2 0 10-4 0v.341C7.67 6.165 6 8.388 6 11v3.159c0 .538-.214 1.055-.595 1.436L4 17h5m6 0v1a3 3 0 11-6 0v-1m6 0H9" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"/>
+                </svg>
+                {unreadCount > 0 && <span className="notification-badge">{unreadCount}</span>}
+              </button>
+
+              {showNotifications && (
+                <div className="notification-dropdown">
+                  <div className="notification-header">
+                    <h3>Notifications</h3>
+                  </div>
+                  
+                  <div className="notification-list">
+                    {loadingNotifications ? (
+                      <div className="notification-loading">Loading...</div>
+                    ) : notifications.length === 0 ? (
+                      <div className="notification-empty">No notifications yet</div>
+                    ) : (
+                      notifications.map((notification) => (
+                        <div
+                          key={notification._id}
+                          className={`notification-item ${!notification.isRead ? 'unread' : ''}`}
+                          onClick={() => {
+                            if (!notification.isRead) {
+                              handleMarkAsRead(notification._id);
+                            }
+                            // Navigate based on notification type
+                            if (notification.type === 'new_request') {
+                              navigate('/dashboard/requests');
+                            } else {
+                              navigate('/dashboard/my-requests');
+                            }
+                            setShowNotifications(false);
+                          }}
+                        >
+                          <div className="notification-content">
+                            <p className="notification-message">{notification.message}</p>
+                          </div>
+                          <button 
+                            className="notification-delete-btn"
+                            onClick={(e) => handleDeleteNotification(notification._id, notification.isRead, e)}
+                            title="Delete notification"
+                          >
+                            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+                              <path d="M6 18L18 6M6 6l12 12" strokeLinecap="round" strokeLinejoin="round"/>
+                            </svg>
+                          </button>
+                        </div>
+                      ))
+                    )}
+                  </div>
+                </div>
+              )}
+            </div>
           </div>
         </header>
 

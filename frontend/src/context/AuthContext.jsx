@@ -11,7 +11,8 @@
 /* eslint-disable react-refresh/only-export-components */
 
 import { createContext, useContext, useState, useEffect } from 'react';
-import { mockLogin, mockSignup, mockVerifyOTP, mockResendOTP, initializeDemoAccount } from '../api/mockAuth';
+// Import real API functions (replaced mockAuth)
+import * as authAPI from '../api/authAPI';
 
 // ==========================================
 // 1. CREATE THE CONTEXT
@@ -91,29 +92,33 @@ export const AuthProvider = ({ children }) => {
    * This checks if user is already logged in:
    * 1. Check localStorage for saved token
    * 2. If found, restore user session
-   * 3. Initialize demo account
+   * 3. Optionally verify token with backend
    */
   useEffect(() => {
-    const initializeAuth = () => {
-      // Initialize demo account (test@example.com / password123)
-      initializeDemoAccount();
-      
+    const initializeAuth = async () => {
       // Check for saved token in localStorage
       const savedToken = localStorage.getItem('hirehelper_token');
       const savedUser = localStorage.getItem('hirehelper_user');
       
       if (savedToken && savedUser) {
-        // User was previously logged in, restore session
-        setToken(savedToken);
-        setUser(JSON.parse(savedUser));
+        try {
+        
+          const response = await authAPI.getProfile(savedToken);
+       
+          setToken(savedToken);
+          setUser(response.user);
+        } catch {
+          localStorage.removeItem('hirehelper_token');
+          localStorage.removeItem('hirehelper_user');
+        }
       }
       
-      // Done checking, stop loading
+     
       setLoading(false);
     };
 
     initializeAuth();
-  }, []); // Empty array = run only once on mount
+  }, []); 
 
   // ========================================
   // AUTHENTICATION FUNCTIONS
@@ -122,21 +127,16 @@ export const AuthProvider = ({ children }) => {
   /**
    * LOGIN FUNCTION
    * 
-   * Called when user submits login form
-   * 
-   * @param {string} email 
-   * @param {string} password 
-   * @returns {Promise}
-   * 
-   * Steps:
-   * 1. Call mock API to validate credentials
-   * 2. If valid, store token and user data
-   * 3. Save to localStorage for persistence
-   * 4. Update state (triggers re-render of all components)
+  
+    
+    @param {string} email 
+   @param {string} password 
+    @returns {Promise}
+  
    */
   const login = async (email, password) => {
-    // Call mock login API
-    const response = await mockLogin(email, password);
+    
+    const response = await authAPI.login(email, password);
     
     // Extract data from response
     const { token: newToken, user: userData } = response;
@@ -153,24 +153,17 @@ export const AuthProvider = ({ children }) => {
   };
 
   /**
-   * SIGNUP FUNCTION
-   * 
-   * Called when user submits signup form
-   * 
-   * @param {Object} userData - { fullName, email, password }
+   *SIGNUP FUNCTION
+   
+   @param {Object} userData - { fullName, email, password, phone }
    * @returns {Promise}
-   * 
-   * Steps:
-   * 1. Call mock API to create account
-   * 2. User is created but NOT logged in yet (needs OTP verification)
-   * 3. Returns success message
+
    */
   const signup = async (userData) => {
-    // Call mock signup API
-    const response = await mockSignup(userData);
+    // Call REAL signup API (creates user in database, sends OTP email)
+    const response = await authAPI.signup(userData);
     
-    // Note: We don't set token/user here because email isn't verified yet
-    // User will be logged in after OTP verification
+  
     
     return response;
   };
@@ -184,15 +177,11 @@ export const AuthProvider = ({ children }) => {
    * @param {string} otpCode 
    * @returns {Promise}
    * 
-   * Steps:
-   * 1. Verify the OTP code
-   * 2. If valid, mark email as verified
-   * 3. Log the user in automatically
-   * 4. Store token and user data
+   
    */
   const verifyOTP = async (email, otpCode) => {
-    // Call mock verify OTP API
-    const response = await mockVerifyOTP(email, otpCode);
+    // Call REAL verify OTP API (checks OTP in database)
+    const response = await authAPI.verifyOTP(email, otpCode);
     
     // Extract data
     const { token: newToken, user: userData } = response;
@@ -210,28 +199,31 @@ export const AuthProvider = ({ children }) => {
 
   /**
    * RESEND OTP FUNCTION
-   * 
-   * Called when user clicks "Resend" button
-   * 
+
+   
    * @param {string} email 
    * @returns {Promise}
    */
   const resendOTP = async (email) => {
-    const response = await mockResendOTP(email);
+    // Call REAL resend OTP API (generates new OTP, sends email)
+    const response = await authAPI.resendOTP(email);
     return response;
   };
 
   /**
    * LOGOUT FUNCTION
-   * 
-   * Called when user clicks logout
-   * 
-   * Steps:
-   * 1. Clear all authentication data from state
-   * 2. Clear all data from localStorage
-   * 3. User is now logged out
+  
    */
-  const logout = () => {
+  const logout = async () => {
+    try {
+      // Optionally notify backend (with JWT, this is mostly client-side)
+      if (token) {
+        await authAPI.logout(token);
+      }
+    } catch {
+      // Ignore logout errors, clear local data anyway
+    }
+    
     // Clear state
     setUser(null);
     setToken(null);
@@ -241,28 +233,43 @@ export const AuthProvider = ({ children }) => {
     localStorage.removeItem('hirehelper_user');
   };
 
-  // ========================================
-  // COMPUTED VALUES
-  // ========================================
-  
   /**
-   * isAuthenticated: Boolean that tells if user is logged in
+   * FORGOT PASSWORD FUNCTION
    * 
-   * true = user is logged in (has token and user data)
-   * false = user is NOT logged in
+   * Sends password reset OTP to user's email
    * 
-   * Usage: {isAuthenticated ? <Dashboard /> : <Login />}
+   * @param {string} email - User's email
+   * @returns {Promise}
    */
+  const forgotPassword = async (email) => {
+    const response = await authAPI.forgotPassword(email);
+    return response;
+  };
+
+  /**
+   * RESET PASSWORD FUNCTION
+   * 
+   * Resets user's password using OTP
+   * 
+   * @param {string} email - User's email
+   * @param {string} otp - OTP from email
+   * @param {string} newPassword - New password
+   * @returns {Promise}
+   */
+  const resetPassword = async (email, otp, newPassword) => {
+    const response = await authAPI.resetPassword(email, otp, newPassword);
+    return response;
+  };
+
+ 
+ 
   const isAuthenticated = !!token && !!user;
 
   // ========================================
   // CONTEXT VALUE
   // ========================================
   
-  /**
-   * This object contains ALL the data and functions
-   * that will be available to any component that uses useAuth()
-   */
+  
   const value = {
     // State
     user,              // Current user data (or null)
@@ -276,20 +283,15 @@ export const AuthProvider = ({ children }) => {
     verifyOTP,         // Function to verify OTP
     resendOTP,         // Function to resend OTP
     logout,            // Function to log out
+    forgotPassword,    // Function to request password reset
+    resetPassword,     // Function to reset password with OTP
   };
 
   // ========================================
   // RENDER PROVIDER
   // ========================================
   
-  /**
-   * AuthContext.Provider makes the "value" available to all children
-   * 
-   * children = Your entire app (all routes and components)
-   * 
-   * If still loading (checking auth), show loading screen
-   * Otherwise, render the app
-   */
+
   if (loading) {
     // Optional: Show a loading spinner while checking authentication
     return (

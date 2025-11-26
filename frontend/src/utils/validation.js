@@ -1,42 +1,14 @@
-/**
- * VALIDATION UTILITIES
- * 
- * Reusable validation functions for forms across your app.
- * These provide instant feedback to users while they type.
- */
 
-// ==========================================
-// EMAIL VALIDATION
-// ==========================================
 
 /**
  * Validate email format using regex
- * 
+ 
  * @param {string} email - Email address to validate
  * @returns {boolean} - true if valid, false if invalid
- * 
- * What it checks:
- * - Has characters before @
- * - Has @ symbol
- * - Has domain after @
- * - Has .com, .org, etc. extension
- * 
- * Examples:
- * ✅ "john@example.com"
- * ✅ "user.name@domain.co.uk"
- * ❌ "johngmail.com" (missing @)
- * ❌ "john@" (missing domain)
- * ❌ "@example.com" (missing username)
+
  */
 export const validateEmail = (email) => {
-  // Regular expression (regex) for email validation
-  // ^ = start of string
-  // [^\s@]+ = one or more characters that are not space or @
-  // @ = literal @ symbol
-  // [^\s@]+ = domain name
-  // \. = literal dot
-  // [^\s@]+ = extension (com, org, etc.)
-  // $ = end of string
+  
   const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
   
   return emailRegex.test(email);
@@ -69,19 +41,10 @@ export const getEmailError = (email) => {
 // ==========================================
 
 /**
- * Calculate password strength
- * 
+
  * @param {string} password 
  * @returns {object} - { strength: 'weak'|'medium'|'strong', score: 0-100 }
- * 
- * Scoring system:
- * - Length: Up to 40 points (4 points per character, max 10 chars)
- * - Has lowercase: 10 points
- * - Has uppercase: 15 points
- * - Has numbers: 15 points
- * - Has special chars: 20 points
- * 
- * Total possible: 100 points
+
  */
 export const calculatePasswordStrength = (password) => {
   if (!password) {
@@ -138,12 +101,7 @@ export const calculatePasswordStrength = (password) => {
  * 
  * @param {string} password 
  * @returns {object} - Object with requirement checks
- * 
- * Returns which requirements are met:
- * - minLength: At least 6 characters
- * - hasNumber: Contains at least one number
- * - hasUppercase: Contains at least one uppercase letter
- * - hasLowercase: Contains at least one lowercase letter
+
  */
 export const getPasswordRequirements = (password) => {
   return {

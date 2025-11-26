@@ -137,9 +137,6 @@ const OTP = () => {
       // Show success message
       toast.success('OTP resent successfully!', { id: 'resend' });
       
-      // Show new OTP in console (for testing)
-      console.log('New OTP Code:', response.otpCode);
-      
     } catch (error) {
       // Resend failed - show error
       toast.error(error.message || 'Failed to resend OTP', { id: 'resend' });

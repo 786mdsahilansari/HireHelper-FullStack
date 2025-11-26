@@ -6,7 +6,9 @@ import ProtectedRoute from './components/ProtectedRoute';
 import Login from './pages/login';
 import SignUp from './pages/signup';
 import OTP from './pages/otp';
+import ForgetPassword from './pages/ForgetPassword';
 import Dashboard from './pages/dashboard';
+import Feed from './pages/Feed';
 import MyTasks from './pages/MyTasks';
 import Requests from './pages/Requests';
 import MyRequests from './pages/MyRequests';
@@ -23,10 +25,11 @@ function AnimatedRoutes() {
         <Route path="/login" element={<Login />} />
         <Route path="/signup" element={<SignUp />} />
         <Route path="/verify-otp" element={<OTP />} />
+        <Route path="/forgot-password" element={<ForgetPassword />} />
         
         {/* Protected Routes - Require Authentication */}
-        <Route path="/dashboard" element={<ProtectedRoute><Dashboard /></ProtectedRoute>} />
-        <Route path="/dashboard/feed" element={<ProtectedRoute><Dashboard /></ProtectedRoute>} />
+        <Route path="/dashboard" element={<ProtectedRoute><Dashboard><Feed /></Dashboard></ProtectedRoute>} />
+        <Route path="/dashboard/feed" element={<ProtectedRoute><Dashboard><Feed /></Dashboard></ProtectedRoute>} />
         <Route path="/dashboard/my-tasks" element={<ProtectedRoute><Dashboard><MyTasks /></Dashboard></ProtectedRoute>} />
         <Route path="/dashboard/requests" element={<ProtectedRoute><Dashboard><Requests /></Dashboard></ProtectedRoute>} />
         <Route path="/dashboard/my-requests" element={<ProtectedRoute><Dashboard><MyRequests /></Dashboard></ProtectedRoute>} />
