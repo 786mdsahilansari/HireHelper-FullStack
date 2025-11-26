@@ -1,13 +1,317 @@
-import './dashboard.css';
+import { useState } from 'react';
+import { useNavigate } from 'react-router-dom';
+import toast from 'react-hot-toast';
+import { createTask } from '../api/taskAPI';
+import './AddTask.css';
 
 const AddTask = () => {
+  const navigate = useNavigate();
+  const [formData, setFormData] = useState({
+    title: '',
+    description: '',
+    location: '',
+    startDate: '',
+    startTime: '',
+    endDate: '',
+    endTime: '',
+    category: '',
+    picture: null
+  });
+
+  const handleChange = (e) => {
+    const { name, value } = e.target;
+    setFormData(prev => ({
+      ...prev,
+      [name]: value
+    }));
+  };
+
+  const handleImageChange = (e) => {
+    const file = e.target.files[0];
+    if (file) {
+      // Validate file type
+      if (!file.type.startsWith('image/')) {
+        toast.error('Please select an image file');
+        return;
+      }
+
+      // Validate file size (max 10MB)
+      if (file.size > 10 * 1024 * 1024) {
+        toast.error('Image size should be less than 10MB');
+        return;
+      }
+
+      setFormData(prev => ({
+        ...prev,
+        picture: file
+      }));
+
+      toast.success(`Image "${file.name}" selected`);
+    }
+  };
+
+  const removeImage = () => {
+    setFormData(prev => ({
+      ...prev,
+      picture: null
+    }));
+    // Reset file input
+    const fileInput = document.getElementById('picture');
+    if (fileInput) fileInput.value = '';
+    toast.info('Image removed');
+  };
+
+  const handleSubmit = (e) => {
+    e.preventDefault();
+    
+    // Validation
+    if (!formData.title.trim()) {
+      toast.error('Please enter a task title');
+      return;
+    }
+    if (!formData.description.trim()) {
+      toast.error('Please enter a task description');
+      return;
+    }
+    if (!formData.location.trim()) {
+      toast.error('Please enter a location');
+      return;
+    }
+    if (!formData.startDate) {
+      toast.error('Please select a start date');
+      return;
+    }
+    if (!formData.startTime) {
+      toast.error('Please select a start time');
+      return;
+    }
+
+    // Validate end date/time if provided
+    if (formData.endDate && formData.endTime) {
+      const startDateTime = new Date(`${formData.startDate}T${formData.startTime}`);
+      const endDateTime = new Date(`${formData.endDate}T${formData.endTime}`);
+      
+      if (endDateTime <= startDateTime) {
+        toast.error('End date/time must be after start date/time');
+        return;
+      }
+    }
+
+    // Convert image to data URL if present
+    let imageUrl = null;
+    if (formData.picture) {
+      const reader = new FileReader();
+      reader.onloadend = () => {
+        imageUrl = reader.result;
+        saveTask(imageUrl);
+      };
+      reader.readAsDataURL(formData.picture);
+    } else {
+      saveTask(null);
+    }
+  };
+
+  const saveTask = async (imageUrl) => {
+    try {
+      // Create task object for API
+      const taskData = {
+        title: formData.title,
+        description: formData.description,
+        location: formData.location,
+        startDate: formData.startDate,
+        startTime: formData.startTime,
+        endDate: formData.endDate || undefined,
+        endTime: formData.endTime || undefined,
+        category: formData.category || undefined,
+        imageUrl: imageUrl || undefined,
+      };
+
+      // Call backend API to create task
+      await createTask(taskData);
+
+      // Show success message
+      toast.success('Task created successfully!');
+
+      // Navigate to My Tasks page
+      setTimeout(() => {
+        navigate('/dashboard/my-tasks');
+      }, 500);
+    } catch (error) {
+      console.error('Error creating task:', error);
+      toast.error(error.message || 'Failed to create task');
+    }
+  };
+
+  const handleCancel = () => {
+    navigate('/dashboard/feed');
+  };
+
   return (
-    <div className="page-placeholder">
-      <h1>Add Task</h1>
+    <div className="add-task-page">
+      <div className="add-task-container">
+       
+
+        <form onSubmit={handleSubmit} className="add-task-form">
+          {/* Task Title */}
+          <div className="form-group">
+            <label htmlFor="title">Task Title</label>
+            <input
+              type="text"
+              id="title"
+              name="title"
+              value={formData.title}
+              onChange={handleChange}
+              placeholder="e.g., Help moving furniture"
+              required
+            />
+          </div>
+
+          {/* Description */}
+          <div className="form-group">
+            <label htmlFor="description">Description</label>
+            <textarea
+              id="description"
+              name="description"
+              value={formData.description}
+              onChange={handleChange}
+              placeholder="Describe what help you need, any requirements, and what you'll provide..."
+              rows="4"
+              required
+            />
+          </div>
+
+          {/* Location */}
+          <div className="form-group">
+            <label htmlFor="location">Location</label>
+            <input
+              type="text"
+              id="location"
+              name="location"
+              value={formData.location}
+              onChange={handleChange}
+              placeholder="e.g., Downtown Seattle, WA or specific address"
+              required
+            />
+          </div>
+
+          {/* Start Date and Time */}
+          <div className="form-row">
+            <div className="form-group">
+              <label htmlFor="startDate">Start Date</label>
+              <input
+                type="date"
+                id="startDate"
+                name="startDate"
+                value={formData.startDate}
+                onChange={handleChange}
+                required
+              />
+            </div>
+
+            <div className="form-group">
+              <label htmlFor="startTime">Start Time</label>
+              <input
+                type="time"
+                id="startTime"
+                name="startTime"
+                value={formData.startTime}
+                onChange={handleChange}
+                required
+              />
+            </div>
+          </div>
+
+          {/* End Date and Time (Optional) */}
+          <div className="form-row">
+            <div className="form-group">
+              <label htmlFor="endDate">End Date (Optional)</label>
+              <input
+                type="date"
+                id="endDate"
+                name="endDate"
+                value={formData.endDate}
+                onChange={handleChange}
+              />
+            </div>
+
+            <div className="form-group">
+              <label htmlFor="endTime">End Time (Optional)</label>
+              <input
+                type="time"
+                id="endTime"
+                name="endTime"
+                value={formData.endTime}
+                onChange={handleChange}
+              />
+            </div>
+          </div>
+
+          {/* Category */}
+          <div className="form-group">
+            <label htmlFor="category">Category</label>
+            <select
+              id="category"
+              name="category"
+              value={formData.category}
+              onChange={handleChange}
+            >
+              <option value="">Select a category</option>
+              <option value="cleaning">Cleaning</option>
+              <option value="gardening">Gardening</option>
+              <option value="painting">Painting</option>
+              <option value="moving">Moving/Furniture</option>
+              <option value="plumbing">Plumbing</option>
+              <option value="electrical">Electrical</option>
+              <option value="assembly">Assembly</option>
+              <option value="delivery">Delivery</option>
+              <option value="pets">Pet Care</option>
+              <option value="childcare">Childcare</option>
+              <option value="tutoring">Tutoring</option>
+              <option value="tech">Tech Support</option>
+              <option value="other">Other</option>
+            </select>
+          </div>
+
+          {/* Task Image (Optional) */}
+          <div className="form-group">
+            <label htmlFor="picture">Task Image (Optional)</label>
+            <div className="file-input-wrapper">
+              <input
+                type="file"
+                id="picture"
+                name="picture"
+                accept="image/*"
+                onChange={handleImageChange}
+                className="file-input"
+              />
+              <label htmlFor="picture" className="file-label">
+                Choose file
+              </label>
+              <span className="file-name-display">
+                {formData.picture ? formData.picture.name : 'No file selected'}
+              </span>
+              {formData.picture && (
+                <button type="button" onClick={removeImage} className="clear-file-btn" title="Remove file">
+                  ×
+                </button>
+              )}
+            </div>
+            <small className="file-hint">Supported formats: JPG, PNG, GIF (Max 10MB)</small>
+          </div>
+
+          {/* Form Actions */}
+          <div className="form-actions">
+            <button type="button" className="btn-cancel" onClick={handleCancel}>
+              Cancel
+            </button>
+            <button type="submit" className="btn-submit">
+              Post Task
+            </button>
+          </div>
+        </form>
+      </div>
     </div>
   );
 };
 
 export default AddTask;
-
-

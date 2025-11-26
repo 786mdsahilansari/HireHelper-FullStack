@@ -80,9 +80,6 @@ const SignUp = () => {
       // Success! Account created
       toast.success('Account created! Please verify OTP', { id: 'signup' });
       
-      // Show OTP in console (for testing - in real app, sent via email)
-      console.log('OTP Code:', response.otpCode);
-      
       // Navigate to OTP verification page
       setTimeout(() => {
         navigate('/verify-otp', { 
