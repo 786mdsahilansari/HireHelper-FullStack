@@ -10,6 +10,7 @@ const Dashboard = ({ children }) => {
   const location = useLocation();
   const { user: currentUser, logout: authLogout } = useAuth(); // Get user data and logout from context
   const [searchQuery, setSearchQuery] = useState('');
+  const [profilePic, setProfilePic] = useState(null);
   
   // Notification state
   const [notifications, setNotifications] = useState([]);
@@ -64,6 +65,26 @@ const Dashboard = ({ children }) => {
     // Poll for new notifications every 30 seconds
     const interval = setInterval(fetchUnreadCount, 30000);
     return () => clearInterval(interval);
+  }, []);
+
+  // Load profile picture and listen for updates
+  useEffect(() => {
+    const loadProfilePic = () => {
+      const savedProfilePic = localStorage.getItem('hirehelper_profilePic');
+      if (savedProfilePic) {
+        setProfilePic(savedProfilePic);
+      }
+    };
+
+    // Load on mount
+    loadProfilePic();
+
+    // Listen for profile updates
+    window.addEventListener('profileUpdated', loadProfilePic);
+
+    return () => {
+      window.removeEventListener('profileUpdated', loadProfilePic);
+    };
   }, []);
 
   // Close notification dropdown when clicking outside
@@ -248,7 +269,13 @@ const Dashboard = ({ children }) => {
 
         {/* User Profile */}
         <div className="sidebar-user">
-          <div className="user-avatar">{user.initials}</div>
+          <div className="user-avatar">
+            {profilePic ? (
+              <img src={profilePic} alt="Profile" className="user-avatar-img" />
+            ) : (
+              user.initials
+            )}
+          </div>
           <div className="user-info">
             <div className="user-name">{user.name}</div>
             <div className="user-email">{user.email}</div>

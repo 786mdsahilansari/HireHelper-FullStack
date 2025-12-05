@@ -128,5 +128,47 @@ const sendPasswordResetEmail = async (email, name, otp) => {
   });
 };
 
-module.exports = { sendEmail, sendOTPEmail, sendPasswordResetEmail };
+/**
+ * Send Change Password OTP email
+ * @param {String} email - Recipient email
+ * @param {String} name - Recipient name
+ * @param {String} otp - OTP code for password change verification
+ */
+const sendChangePasswordOTPEmail = async (email, name, otp) => {
+  const subject = 'Verify Your Password Change - HireHelper';
+  
+  const text = `Hello ${name},\n\nWe received a request to change your HireHelper account password.\n\nYour verification OTP is: ${otp}\n\nThis OTP will expire in 10 minutes.\n\nIf you didn't request this change, please secure your account immediately.\n\nBest regards,\nHireHelper Team`;
+  
+  const html = `
+    <div style="font-family: Arial, sans-serif; padding: 20px; max-width: 600px; margin: 0 auto;">
+      <h2 style="color: #4169E1;">Password Change Verification</h2>
+      <p>Hello <strong>${name}</strong>,</p>
+      <p>We received a request to change your HireHelper account password.</p>
+      
+      <p>Please use the following OTP to verify this change:</p>
+      
+      <div style="background: #f3f4f6; padding: 20px; border-radius: 8px; text-align: center; margin: 20px 0;">
+        <h1 style="color: #4169E1; font-size: 36px; letter-spacing: 8px; margin: 0;">${otp}</h1>
+      </div>
+      
+      <p style="color: #666;">This OTP will expire in <strong>10 minutes</strong>.</p>
+      <p style="color: #dc2626; font-weight: 500;">If you didn't request this password change, please secure your account immediately by changing your password.</p>
+      
+      <hr style="border: none; border-top: 1px solid #e5e7eb; margin: 30px 0;">
+      
+      <p style="color: #9ca3af; font-size: 12px;">
+        This is an automated email. Please do not reply to this message.
+      </p>
+    </div>
+  `;
+  
+  await sendEmail({
+    to: email,
+    subject,
+    text,
+    html
+  });
+};
+
+module.exports = { sendEmail, sendOTPEmail, sendPasswordResetEmail, sendChangePasswordOTPEmail };
 
