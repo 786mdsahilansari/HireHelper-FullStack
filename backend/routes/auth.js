@@ -8,7 +8,10 @@ const {
   getMe,
   logout,
   forgotPassword,
-  resetPassword
+  resetPassword,
+  updateProfile,
+  requestChangePasswordOTP,
+  changePassword
 } = require('../controllers/authController');
 const { protect } = require('../middleware/auth');
 
@@ -23,6 +26,9 @@ router.post('/reset-password', resetPassword);
 // Protected routes (authentication required)
 router.get('/me', protect, getMe);
 router.post('/logout', protect, logout);
+router.put('/profile', protect, updateProfile);
+router.post('/change-password-otp', protect, requestChangePasswordOTP);
+router.post('/change-password', protect, changePassword);
 
 module.exports = router;
 

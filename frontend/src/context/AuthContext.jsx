@@ -102,18 +102,26 @@ export const AuthProvider = ({ children }) => {
       
       if (savedToken && savedUser) {
         try {
-        
           const response = await authAPI.getProfile(savedToken);
+          
+          // Load profile picture separately from localStorage
+          const savedProfilePic = localStorage.getItem('hirehelper_profilePic');
+          
+          // Merge profile picture with user data
+          const userWithProfilePic = {
+            ...response.user,
+            profilePicture: response.user.profilePicture || savedProfilePic || null
+          };
        
           setToken(savedToken);
-          setUser(response.user);
+          setUser(userWithProfilePic);
         } catch {
           localStorage.removeItem('hirehelper_token');
           localStorage.removeItem('hirehelper_user');
+          localStorage.removeItem('hirehelper_profilePic');
         }
       }
       
-     
       setLoading(false);
     };
 
@@ -147,7 +155,18 @@ export const AuthProvider = ({ children }) => {
     
     // Store in localStorage (survives page refresh)
     localStorage.setItem('hirehelper_token', newToken);
-    localStorage.setItem('hirehelper_user', JSON.stringify(userData));
+    
+    // Store user data without profile picture to avoid quota issues
+    const userDataToStore = {
+      ...userData,
+      profilePicture: undefined
+    };
+    localStorage.setItem('hirehelper_user', JSON.stringify(userDataToStore));
+    
+    // Store profile picture separately if it exists
+    if (userData.profilePicture) {
+      localStorage.setItem('hirehelper_profilePic', userData.profilePicture);
+    }
     
     return response;
   };
@@ -192,7 +211,18 @@ export const AuthProvider = ({ children }) => {
     
     // Save to localStorage
     localStorage.setItem('hirehelper_token', newToken);
-    localStorage.setItem('hirehelper_user', JSON.stringify(userData));
+    
+    // Store user data without profile picture to avoid quota issues
+    const userDataToStore = {
+      ...userData,
+      profilePicture: undefined
+    };
+    localStorage.setItem('hirehelper_user', JSON.stringify(userDataToStore));
+    
+    // Store profile picture separately if it exists
+    if (userData.profilePicture) {
+      localStorage.setItem('hirehelper_profilePic', userData.profilePicture);
+    }
     
     return response;
   };
@@ -231,6 +261,7 @@ export const AuthProvider = ({ children }) => {
     // Clear localStorage
     localStorage.removeItem('hirehelper_token');
     localStorage.removeItem('hirehelper_user');
+    localStorage.removeItem('hirehelper_profilePic');
   };
 
   /**
@@ -261,7 +292,30 @@ export const AuthProvider = ({ children }) => {
     return response;
   };
 
- 
+  /**
+   * UPDATE USER FUNCTION
+   * 
+   * Updates user data in context and localStorage
+   * 
+   * @param {Object} userData - Updated user data
+   */
+  const updateUser = (userData) => {
+    setUser(userData);
+    
+    // Store user data without profile picture to avoid quota issues
+    // Profile picture is stored separately in 'hirehelper_profilePic'
+    const userDataToStore = {
+      ...userData,
+      profilePicture: undefined // Don't store large base64 in localStorage
+    };
+    
+    localStorage.setItem('hirehelper_user', JSON.stringify(userDataToStore));
+    
+    // Store profile picture separately if it exists
+    if (userData.profilePicture) {
+      localStorage.setItem('hirehelper_profilePic', userData.profilePicture);
+    }
+  };
  
   const isAuthenticated = !!token && !!user;
 
@@ -285,6 +339,7 @@ export const AuthProvider = ({ children }) => {
     logout,            // Function to log out
     forgotPassword,    // Function to request password reset
     resetPassword,     // Function to reset password with OTP
+    updateUser,        // Function to update user data
   };
 
   // ========================================

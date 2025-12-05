@@ -23,12 +23,15 @@ const API_BASE_URL = 'http://localhost:5002/api/auth';
  */
 const apiCall = async (endpoint, options = {}) => {
   try {
+    // Merge headers correctly - options.headers should override defaults
+    const headers = {
+      'Content-Type': 'application/json',
+      ...options.headers,
+    };
+    
     const response = await fetch(`${API_BASE_URL}${endpoint}`, {
-      headers: {
-        'Content-Type': 'application/json',
-        ...options.headers,
-      },
       ...options,
+      headers,
     });
 
     const data = await response.json();
@@ -226,6 +229,81 @@ export const resetPassword = async (email, otp, newPassword) => {
   return response;
 };
 
+/**
+ * UPDATE PROFILE API
+ * 
+ * Updates user's profile information (name, email, phone, profile picture)
+ * 
+ * @param {string} token - JWT token
+ * @param {Object} profileData - { name, email, phone, profilePicture }
+ * @returns {Promise} - { success, message, user }
+ * 
+ * Backend endpoint: PUT /api/auth/profile
+ */
+export const updateProfile = async (token, profileData) => {
+  const response = await apiCall('/profile', {
+    method: 'PUT',
+    headers: {
+      Authorization: `Bearer ${token}`,
+    },
+    body: JSON.stringify(profileData),
+  });
+
+  return response;
+};
+
+/**
+ * REQUEST CHANGE PASSWORD OTP API
+ * 
+ * Verifies current password and sends OTP to user's email for password change
+ * 
+ * @param {string} token - JWT token
+ * @param {string} currentPassword - User's current password
+ * @returns {Promise} - { success, message, email }
+ * 
+ * Backend endpoint: POST /api/auth/change-password-otp
+ */
+export const requestChangePasswordOTP = async (token, currentPassword) => {
+  const response = await apiCall('/change-password-otp', {
+    method: 'POST',
+    headers: {
+      Authorization: `Bearer ${token}`,
+    },
+    body: JSON.stringify({ currentPassword }),
+  });
+
+  return response;
+};
+
+/**
+ * CHANGE PASSWORD API
+ * 
+ * Changes user's password after OTP verification
+ * 
+ * @param {string} token - JWT token
+ * @param {string} otp - OTP from email
+ * @param {string} newPassword - New password
+ * @param {string} confirmPassword - Confirm new password
+ * @returns {Promise} - { success, message }
+ * 
+ * Backend endpoint: POST /api/auth/change-password
+ */
+export const changePassword = async (token, otp, newPassword, confirmPassword) => {
+  const response = await apiCall('/change-password', {
+    method: 'POST',
+    headers: {
+      Authorization: `Bearer ${token}`,
+    },
+    body: JSON.stringify({
+      otp,
+      newPassword,
+      confirmPassword,
+    }),
+  });
+
+  return response;
+};
+
 // ==========================================
 // EXPORT ALL FUNCTIONS
 // ==========================================
@@ -239,6 +317,9 @@ export default {
   logout,
   forgotPassword,
   resetPassword,
+  updateProfile,
+  requestChangePasswordOTP,
+  changePassword,
 };
 
 
