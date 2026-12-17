@@ -33,7 +33,33 @@ const UserSchema = new mongoose.Schema({
     type: String,
     default: null
   },
+  bio: {
+    type: String,
+    default: null,
+    maxlength: [1000, 'Bio cannot be more than 1000 characters']
+  },
+  location: {
+    type: String,
+    default: null
+  },
   isVerified: {
+    type: Boolean,
+    default: false
+  },
+  isEmailVerified: {
+    type: Boolean,
+    default: false
+  },
+  isPhoneVerified: {
+    type: Boolean,
+    default: false
+  },
+  role: {
+    type: String,
+    enum: ['user', 'admin'],
+    default: 'user'
+  },
+  isBlocked: {
     type: Boolean,
     default: false
   },
@@ -87,6 +113,25 @@ UserSchema.methods.generateOTP = function() {
 UserSchema.methods.verifyOTP = function(enteredOTP) {
   // Check if OTP matches and hasn't expired
   return this.otp === enteredOTP && this.otpExpiry > Date.now();
+};
+
+// Method to calculate profile completion
+UserSchema.methods.getProfileCompletion = function() {
+  const fields = [
+    this.profilePicture,
+    this.phone,
+    this.bio,
+    this.location,
+    this.isEmailVerified,
+    this.isPhoneVerified
+  ];
+  
+  const completedFields = fields.filter(field => {
+    if (typeof field === 'boolean') return field === true;
+    return field !== null && field !== undefined && field !== '';
+  }).length;
+  
+  return Math.round((completedFields / fields.length) * 100);
 };
 
 module.exports = mongoose.model('User', UserSchema);

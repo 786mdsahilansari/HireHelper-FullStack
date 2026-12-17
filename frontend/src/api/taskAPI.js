@@ -1,63 +1,6 @@
-/**
- * TASK MANAGEMENT API
- * 
- * This file handles all task-related API calls to the backend.
- * Tasks are stored in MongoDB instead of localStorage.
- * 
- * Backend URL: http://localhost:5002/api/tasks
- */
+import apiClient from './apiClient';
 
-// ==========================================
-// CONFIGURATION
-// ==========================================
-
-/**
- * Base URL for task API
- * Change this when deploying to production
- */
-const API_BASE_URL = 'http://localhost:5002/api/tasks';
-
-/**
- * Helper function to get auth token from localStorage
- */
-const getAuthToken = () => {
-  const token = localStorage.getItem('hirehelper_token');
-  if (!token) {
-    throw new Error('Not authenticated. Please login first.');
-  }
-  return token;
-};
-
-/**
- * Helper function to make API calls
- * Handles errors and responses consistently
- */
-const apiCall = async (endpoint, options = {}) => {
-  try {
-    const token = getAuthToken();
-    
-    const response = await fetch(`${API_BASE_URL}${endpoint}`, {
-      headers: {
-        'Content-Type': 'application/json',
-        'Authorization': `Bearer ${token}`,
-        ...options.headers,
-      },
-      ...options,
-    });
-
-    const data = await response.json();
-
-    // If response is not ok, throw error with message from backend
-    if (!response.ok) {
-      throw new Error(data.message || 'Something went wrong');
-    }
-
-    return data;
-  } catch (error) {
-    // Re-throw error with user-friendly message
-    throw new Error(error.message || 'Network error. Please check your connection.');
-  }
-};
+const API_BASE = '/tasks';
 
 // ==========================================
 // TASK API FUNCTIONS
@@ -83,12 +26,8 @@ const apiCall = async (endpoint, options = {}) => {
  * Backend endpoint: POST /api/tasks
  */
 export const createTask = async (taskData) => {
-  const response = await apiCall('/', {
-    method: 'POST',
-    body: JSON.stringify(taskData),
-  });
-
-  return response;
+  const response = await apiClient.post(`${API_BASE}`, taskData);
+  return response.data;
 };
 
 /**
@@ -101,11 +40,8 @@ export const createTask = async (taskData) => {
  * Backend endpoint: GET /api/tasks/my-tasks
  */
 export const getMyTasks = async () => {
-  const response = await apiCall('/my-tasks', {
-    method: 'GET',
-  });
-
-  return response;
+  const response = await apiClient.get(`${API_BASE}/my-tasks`);
+  return response.data;
 };
 
 /**
@@ -119,11 +55,8 @@ export const getMyTasks = async () => {
  * Backend endpoint: GET /api/tasks/:id
  */
 export const getTaskById = async (taskId) => {
-  const response = await apiCall(`/${taskId}`, {
-    method: 'GET',
-  });
-
-  return response;
+  const response = await apiClient.get(`${API_BASE}/${taskId}`);
+  return response.data;
 };
 
 /**
@@ -138,30 +71,21 @@ export const getTaskById = async (taskId) => {
  * Backend endpoint: PUT /api/tasks/:id
  */
 export const updateTask = async (taskId, updateData) => {
-  const response = await apiCall(`/${taskId}`, {
-    method: 'PUT',
-    body: JSON.stringify(updateData),
-  });
-
-  return response;
+  const response = await apiClient.put(`${API_BASE}/${taskId}`, updateData);
+  return response.data;
 };
 
 /**
- * DELETE TASK API
+ * COMPLETE TASK API
  * 
- * Deletes a task (only by task owner)
+ * Marks a task as completed (only by task owner)
  * 
  * @param {string} taskId - Task ID
- * @returns {Promise} - { success, message }
- * 
- * Backend endpoint: DELETE /api/tasks/:id
+ * @returns {Promise} - { success, message, task }
  */
-export const deleteTask = async (taskId) => {
-  const response = await apiCall(`/${taskId}`, {
-    method: 'DELETE',
-  });
-
-  return response;
+export const completeTask = async (taskId) => {
+  const response = await apiClient.put(`${API_BASE}/${taskId}/complete`);
+  return response.data;
 };
 
 /**
@@ -175,23 +99,44 @@ export const deleteTask = async (taskId) => {
  * Backend endpoint: GET /api/tasks/feed
  */
 export const getFeed = async () => {
-  const response = await apiCall('/feed', {
-    method: 'GET',
-  });
+  const response = await apiClient.get(`${API_BASE}/feed`);
+  return response.data;
+};
 
-  return response;
+/**
+ * GET NEARBY TASKS API
+ * 
+ * Fetches tasks within a certain distance from coordinates
+ * 
+ * @param {number} lat - Latitude
+ * @param {number} lng - Longitude
+ * @param {number} distance - Distance in km
+ * @returns {Promise} - { success, count, tasks }
+ */
+export const getNearbyTasks = async (lat, lng, distance = 10) => {
+  const response = await apiClient.get(`${API_BASE}/nearby`, {
+    params: { lat, lng, distance }
+  });
+  return response.data;
 };
 
 // ==========================================
 // EXPORT ALL FUNCTIONS
 // ==========================================
 
+export const deleteTask = async (taskId) => {
+  const response = await apiClient.delete(`${API_BASE}/${taskId}`);
+  return response.data;
+};
+
 export default {
   createTask,
   getMyTasks,
   getFeed,
+  getNearbyTasks,
   getTaskById,
   updateTask,
+  completeTask,
   deleteTask,
 };
 

@@ -1,14 +1,22 @@
 const jwt = require('jsonwebtoken');
 const User = require('../models/User');
+const ActivityLog = require('../models/ActivityLog');
 const { sendOTPEmail, sendPasswordResetEmail, sendChangePasswordOTPEmail } = require('../utils/sendEmail');
 
 /**
  * Generate JWT Token
  */
-const generateToken = (id) => {
-  return jwt.sign({ id }, process.env.JWT_SECRET, {
-    expiresIn: process.env.JWT_EXPIRE || '30d'
-  });
+const generateToken = (user) => {
+  return jwt.sign(
+    {
+      id: user._id,
+      role: user.role
+    },
+    process.env.JWT_SECRET,
+    {
+      expiresIn: process.env.JWT_EXPIRE || '30d'
+    }
+  );
 };
 
 /**
@@ -52,7 +60,7 @@ exports.signup = async (req, res) => {
     // Send OTP email
     try {
       await sendOTPEmail(email, name, otp);
-      
+
       res.status(201).json({
         success: true,
         message: 'User registered successfully. OTP sent to your email.',
@@ -62,7 +70,7 @@ exports.signup = async (req, res) => {
     } catch (emailError) {
       // If email fails, delete the user
       await User.findByIdAndDelete(user._id);
-      
+
       return res.status(500).json({
         success: false,
         message: 'Failed to send OTP email. Please try again.',
@@ -99,7 +107,7 @@ exports.verifyOTP = async (req, res) => {
 
     // Find user (include otp and otpExpiry fields)
     const user = await User.findOne({ email }).select('+otp +otpExpiry');
-    
+
     if (!user) {
       return res.status(404).json({
         success: false,
@@ -125,12 +133,24 @@ exports.verifyOTP = async (req, res) => {
 
     // Mark user as verified and clear OTP
     user.isVerified = true;
+    user.isEmailVerified = true;
     user.otp = undefined;
     user.otpExpiry = undefined;
     await user.save();
 
+    // Create activity log
+    try {
+      await ActivityLog.create({
+        user: user._id,
+        action: 'user_created',
+        details: `User account verified and created: ${user.name}`
+      });
+    } catch (logError) {
+      console.error('Error creating activity log:', logError);
+    }
+
     // Generate JWT token
-    const token = generateToken(user._id);
+    const token = generateToken(user);
 
     res.status(200).json({
       success: true,
@@ -142,7 +162,8 @@ exports.verifyOTP = async (req, res) => {
         email: user.email,
         phone: user.phone,
         profilePicture: user.profilePicture,
-        isVerified: user.isVerified
+        isVerified: user.isVerified,
+        role: user.role
       }
     });
 
@@ -173,7 +194,7 @@ exports.resendOTP = async (req, res) => {
     }
 
     const user = await User.findOne({ email });
-    
+
     if (!user) {
       return res.status(404).json({
         success: false,
@@ -229,7 +250,7 @@ exports.login = async (req, res) => {
 
     // Find user (include password field)
     const user = await User.findOne({ email }).select('+password');
-    
+
     if (!user) {
       return res.status(401).json({
         success: false,
@@ -247,7 +268,7 @@ exports.login = async (req, res) => {
 
     // Check if password matches
     const isPasswordCorrect = await user.matchPassword(password);
-    
+
     if (!isPasswordCorrect) {
       return res.status(401).json({
         success: false,
@@ -256,7 +277,7 @@ exports.login = async (req, res) => {
     }
 
     // Generate JWT token
-    const token = generateToken(user._id);
+    const token = generateToken(user);
 
     res.status(200).json({
       success: true,
@@ -268,7 +289,8 @@ exports.login = async (req, res) => {
         email: user.email,
         phone: user.phone,
         profilePicture: user.profilePicture,
-        isVerified: user.isVerified
+        isVerified: user.isVerified,
+        role: user.role
       }
     });
 
@@ -289,8 +311,8 @@ exports.login = async (req, res) => {
  */
 exports.getMe = async (req, res) => {
   try {
-    // req.user is set by protect middleware
     const user = req.user;
+    const profileCompletion = user.getProfileCompletion();
 
     res.status(200).json({
       success: true,
@@ -299,8 +321,14 @@ exports.getMe = async (req, res) => {
         name: user.name,
         email: user.email,
         phone: user.phone,
+        bio: user.bio,
+        location: user.location,
         profilePicture: user.profilePicture,
         isVerified: user.isVerified,
+        isEmailVerified: user.isEmailVerified,
+        isPhoneVerified: user.isPhoneVerified,
+        role: user.role,
+        profileCompletion,
         createdAt: user.createdAt
       }
     });
@@ -323,7 +351,7 @@ exports.getMe = async (req, res) => {
 exports.logout = async (req, res) => {
   // With JWT, logout is handled on client-side by removing the token
   // This endpoint is just for confirmation
-  
+
   res.status(200).json({
     success: true,
     message: 'Logged out successfully'
@@ -337,11 +365,10 @@ exports.logout = async (req, res) => {
  */
 exports.updateProfile = async (req, res) => {
   try {
-    const { name, email, phone, profilePicture } = req.body;
-    
-    // Get current user
+    const { name, email, phone, bio, location, profilePicture } = req.body;
+
     const user = await User.findById(req.user._id);
-    
+
     if (!user) {
       return res.status(404).json({
         success: false,
@@ -349,7 +376,6 @@ exports.updateProfile = async (req, res) => {
       });
     }
 
-    // Check if email is being changed and if it's already taken
     if (email && email !== user.email) {
       const emailExists = await User.findOne({ email });
       if (emailExists) {
@@ -359,16 +385,16 @@ exports.updateProfile = async (req, res) => {
         });
       }
       user.email = email;
-      // If email changes, mark as unverified (optional - you can remove this if not needed)
-      // user.isVerified = false;
     }
 
-    // Update other fields if provided
     if (name) user.name = name;
-    if (phone !== undefined) user.phone = phone; // Allow empty string to clear phone
+    if (phone !== undefined) user.phone = phone;
+    if (bio !== undefined) user.bio = bio;
+    if (location !== undefined) user.location = location;
     if (profilePicture !== undefined) user.profilePicture = profilePicture;
 
     await user.save();
+    const profileCompletion = user.getProfileCompletion();
 
     res.status(200).json({
       success: true,
@@ -378,14 +404,23 @@ exports.updateProfile = async (req, res) => {
         name: user.name,
         email: user.email,
         phone: user.phone,
+        bio: user.bio,
+        location: user.location,
         profilePicture: user.profilePicture,
         isVerified: user.isVerified,
+        isEmailVerified: user.isEmailVerified,
+        isPhoneVerified: user.isPhoneVerified,
+        profileCompletion,
         createdAt: user.createdAt
       }
     });
 
   } catch (error) {
     console.error('Update profile error:', error);
+    if (error.name === 'ValidationError') {
+      const message = Object.values(error.errors).map(e => e.message).join(', ');
+      return res.status(400).json({ success: false, message });
+    }
     res.status(500).json({
       success: false,
       message: 'Server error while updating profile',
@@ -413,7 +448,7 @@ exports.forgotPassword = async (req, res) => {
 
     // Check if user exists
     const user = await User.findOne({ email }).select('+otp +otpExpiry');
-    
+
     if (!user) {
       return res.status(404).json({
         success: false,
@@ -428,7 +463,7 @@ exports.forgotPassword = async (req, res) => {
     // Send password reset email
     try {
       await sendPasswordResetEmail(email, user.name, resetOTP);
-      
+
       res.status(200).json({
         success: true,
         message: 'Password reset OTP sent to your email',
@@ -439,7 +474,7 @@ exports.forgotPassword = async (req, res) => {
       user.otp = undefined;
       user.otpExpiry = undefined;
       await user.save();
-      
+
       return res.status(500).json({
         success: false,
         message: 'Failed to send password reset email. Please try again.',
@@ -483,7 +518,7 @@ exports.resetPassword = async (req, res) => {
 
     // Find user with OTP
     const user = await User.findOne({ email }).select('+otp +otpExpiry +password');
-    
+
     if (!user) {
       return res.status(404).json({
         success: false,
@@ -539,7 +574,7 @@ exports.requestChangePasswordOTP = async (req, res) => {
 
     // Get current user with password
     const user = await User.findById(req.user._id).select('+password +otp +otpExpiry');
-    
+
     if (!user) {
       return res.status(404).json({
         success: false,
@@ -549,7 +584,7 @@ exports.requestChangePasswordOTP = async (req, res) => {
 
     // Verify current password
     const isPasswordCorrect = await user.matchPassword(currentPassword);
-    
+
     if (!isPasswordCorrect) {
       return res.status(401).json({
         success: false,
@@ -564,7 +599,7 @@ exports.requestChangePasswordOTP = async (req, res) => {
     // Send OTP email
     try {
       await sendChangePasswordOTPEmail(user.email, user.name, otp);
-      
+
       res.status(200).json({
         success: true,
         message: 'Verification OTP sent to your email',
@@ -575,7 +610,7 @@ exports.requestChangePasswordOTP = async (req, res) => {
       user.otp = undefined;
       user.otpExpiry = undefined;
       await user.save();
-      
+
       return res.status(500).json({
         success: false,
         message: 'Failed to send verification email. Please try again.',
@@ -626,7 +661,7 @@ exports.changePassword = async (req, res) => {
 
     // Get current user with OTP and password
     const user = await User.findById(req.user._id).select('+otp +otpExpiry +password');
-    
+
     if (!user) {
       return res.status(404).json({
         success: false,

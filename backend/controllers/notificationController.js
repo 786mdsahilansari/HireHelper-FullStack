@@ -8,7 +8,7 @@ exports.getNotifications = async (req, res) => {
       .populate('task', 'title')
       .populate('request', 'status')
       .sort({ createdAt: -1 })
-      .limit(50); 
+      .limit(50);
 
     res.status(200).json({
       success: true,
@@ -146,8 +146,8 @@ exports.deleteNotification = async (req, res) => {
   }
 };
 
-// Helper function to create notification
-exports.createNotification = async ({ recipient, type, request, task, actor, message }) => {
+// Helper function to create notification and emit socket event
+exports.createNotification = async ({ recipient, type, request, task, actor, message, io }) => {
   try {
     const notification = await Notification.create({
       recipient,
@@ -157,6 +157,17 @@ exports.createNotification = async ({ recipient, type, request, task, actor, mes
       actor,
       message
     });
+
+    // Emit socket event for real-time notification
+    if (io) {
+      io.to(recipient.toString()).emit('notification', {
+        id: notification._id,
+        type: notification.type,
+        message: notification.message,
+        title: 'HireHelper Update'
+      });
+    }
+
     return notification;
   } catch (error) {
     console.error('Create notification error:', error);

@@ -8,7 +8,7 @@ const {
   cancelRequest,
   getTaskRequests
 } = require('../controllers/requestController');
-const { protect } = require('../middleware/auth');
+const protect = require('../middleware/auth');
 
 // All routes require authentication
 router.use(protect);

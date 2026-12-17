@@ -1,12 +1,14 @@
 import { useState, useEffect } from 'react';
 import toast from 'react-hot-toast';
 import { getReceivedRequests, updateRequestStatus } from '../api/requestAPI';
+import RatingModal from '../components/RatingModal';
 import './Requests.css';
 
 const Requests = () => {
   const [requests, setRequests] = useState([]);
   const [loading, setLoading] = useState(true);
   const [processingId, setProcessingId] = useState(null); // Track which request is being processed
+  const [ratingModal, setRatingModal] = useState({ show: false, task: null, helper: null });
 
   // Load received requests on component mount
   useEffect(() => {
@@ -219,9 +221,29 @@ const Requests = () => {
                   </button>
                 </div>
               )}
+
+              {request.status === 'accepted' && request.task?.status === 'completed' && (
+                <div className="request-actions">
+                  <button 
+                    className="rate-btn"
+                    onClick={() => setRatingModal({ show: true, task: request.task, helper: request.applicant })}
+                  >
+                    Rate Helper
+                  </button>
+                </div>
+              )}
             </div>
           ))}
         </div>
+      )}
+
+      {ratingModal.show && (
+        <RatingModal
+          task={ratingModal.task}
+          reviewedUser={ratingModal.helper}
+          onClose={() => setRatingModal({ show: false, task: null, helper: null })}
+          onSuccess={loadRequests}
+        />
       )}
     </div>
   );

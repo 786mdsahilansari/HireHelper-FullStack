@@ -1,52 +1,10 @@
-/**
- * REAL AUTHENTICATION API
- * 
- * This file makes actual HTTP requests to the backend server.
- * It replaces mockAuth.js with real API calls.
- * 
- * Backend URL: http://localhost:5002/api/auth
- */
+import apiClient from './apiClient';
 
 // ==========================================
 // CONFIGURATION
 // ==========================================
 
-/**
- * Base URL for backend API
- * Change this when deploying to production
- */
-const API_BASE_URL = 'http://localhost:5002/api/auth';
-
-/**
- * Helper function to make API calls
- * Handles errors and responses consistently
- */
-const apiCall = async (endpoint, options = {}) => {
-  try {
-    // Merge headers correctly - options.headers should override defaults
-    const headers = {
-      'Content-Type': 'application/json',
-      ...options.headers,
-    };
-    
-    const response = await fetch(`${API_BASE_URL}${endpoint}`, {
-      ...options,
-      headers,
-    });
-
-    const data = await response.json();
-
-    // If response is not ok, throw error with message from backend
-    if (!response.ok) {
-      throw new Error(data.message || 'Something went wrong');
-    }
-
-    return data;
-  } catch (error) {
-    // Re-throw error with user-friendly message
-    throw new Error(error.message || 'Network error. Please check your connection.');
-  }
-};
+const API_BASE = '/auth';
 
 // ==========================================
 // AUTHENTICATION API FUNCTIONS
@@ -65,17 +23,13 @@ const apiCall = async (endpoint, options = {}) => {
 export const signup = async (userData) => {
   const { fullName, email, password, phone } = userData;
 
-  const response = await apiCall('/signup', {
-    method: 'POST',
-    body: JSON.stringify({
-      name: fullName,      // Backend expects "name", frontend sends "fullName"
-      email,
-      password,
-      phone: phone || '',  // Optional phone number
-    }),
+  const response = await apiClient.post(`${API_BASE}/signup`, {
+    name: fullName,      // Backend expects "name", frontend sends "fullName"
+    email,
+    password,
+    phone: phone || '',  // Optional phone number
   });
-
-  return response;
+  return response.data;
 };
 
 /**
@@ -90,15 +44,11 @@ export const signup = async (userData) => {
  * Backend endpoint: POST /api/auth/verify-otp
  */
 export const verifyOTP = async (email, otpCode) => {
-  const response = await apiCall('/verify-otp', {
-    method: 'POST',
-    body: JSON.stringify({
-      email,
-      otp: otpCode,
-    }),
+  const response = await apiClient.post(`${API_BASE}/verify-otp`, {
+    email,
+    otp: otpCode,
   });
-
-  return response;
+  return response.data;
 };
 
 /**
@@ -112,12 +62,8 @@ export const verifyOTP = async (email, otpCode) => {
  * Backend endpoint: POST /api/auth/resend-otp
  */
 export const resendOTP = async (email) => {
-  const response = await apiCall('/resend-otp', {
-    method: 'POST',
-    body: JSON.stringify({ email }),
-  });
-
-  return response;
+  const response = await apiClient.post(`${API_BASE}/resend-otp`, { email });
+  return response.data;
 };
 
 /**
@@ -132,15 +78,11 @@ export const resendOTP = async (email) => {
  * Backend endpoint: POST /api/auth/login
  */
 export const login = async (email, password) => {
-  const response = await apiCall('/login', {
-    method: 'POST',
-    body: JSON.stringify({
-      email,
-      password,
-    }),
+  const response = await apiClient.post(`${API_BASE}/login`, {
+    email,
+    password,
   });
-
-  return response;
+  return response.data;
 };
 
 /**
@@ -148,20 +90,13 @@ export const login = async (email, password) => {
  * 
  * Fetches current user's profile (requires authentication)
  * 
- * @param {string} token - JWT token
  * @returns {Promise} - { success, user }
  * 
  * Backend endpoint: GET /api/auth/me
  */
-export const getProfile = async (token) => {
-  const response = await apiCall('/me', {
-    method: 'GET',
-    headers: {
-      Authorization: `Bearer ${token}`,
-    },
-  });
-
-  return response;
+export const getProfile = async () => {
+  const response = await apiClient.get(`${API_BASE}/me`);
+  return response.data;
 };
 
 /**
@@ -169,20 +104,13 @@ export const getProfile = async (token) => {
  * 
  * Logs out current user (mostly client-side with JWT)
  * 
- * @param {string} token - JWT token
  * @returns {Promise} - { success, message }
  * 
  * Backend endpoint: POST /api/auth/logout
  */
-export const logout = async (token) => {
-  const response = await apiCall('/logout', {
-    method: 'POST',
-    headers: {
-      Authorization: `Bearer ${token}`,
-    },
-  });
-
-  return response;
+export const logout = async () => {
+  const response = await apiClient.post(`${API_BASE}/logout`);
+  return response.data;
 };
 
 /**
@@ -196,12 +124,8 @@ export const logout = async (token) => {
  * Backend endpoint: POST /api/auth/forgot-password
  */
 export const forgotPassword = async (email) => {
-  const response = await apiCall('/forgot-password', {
-    method: 'POST',
-    body: JSON.stringify({ email }),
-  });
-
-  return response;
+  const response = await apiClient.post(`${API_BASE}/forgot-password`, { email });
+  return response.data;
 };
 
 /**
@@ -217,16 +141,12 @@ export const forgotPassword = async (email) => {
  * Backend endpoint: POST /api/auth/reset-password
  */
 export const resetPassword = async (email, otp, newPassword) => {
-  const response = await apiCall('/reset-password', {
-    method: 'POST',
-    body: JSON.stringify({
-      email,
-      otp,
-      newPassword,
-    }),
+  const response = await apiClient.post(`${API_BASE}/reset-password`, {
+    email,
+    otp,
+    newPassword,
   });
-
-  return response;
+  return response.data;
 };
 
 /**
@@ -234,22 +154,14 @@ export const resetPassword = async (email, otp, newPassword) => {
  * 
  * Updates user's profile information (name, email, phone, profile picture)
  * 
- * @param {string} token - JWT token
  * @param {Object} profileData - { name, email, phone, profilePicture }
  * @returns {Promise} - { success, message, user }
  * 
  * Backend endpoint: PUT /api/auth/profile
  */
-export const updateProfile = async (token, profileData) => {
-  const response = await apiCall('/profile', {
-    method: 'PUT',
-    headers: {
-      Authorization: `Bearer ${token}`,
-    },
-    body: JSON.stringify(profileData),
-  });
-
-  return response;
+export const updateProfile = async (profileData) => {
+  const response = await apiClient.put(`${API_BASE}/profile`, profileData);
+  return response.data;
 };
 
 /**
@@ -257,22 +169,14 @@ export const updateProfile = async (token, profileData) => {
  * 
  * Verifies current password and sends OTP to user's email for password change
  * 
- * @param {string} token - JWT token
  * @param {string} currentPassword - User's current password
  * @returns {Promise} - { success, message, email }
  * 
  * Backend endpoint: POST /api/auth/change-password-otp
  */
-export const requestChangePasswordOTP = async (token, currentPassword) => {
-  const response = await apiCall('/change-password-otp', {
-    method: 'POST',
-    headers: {
-      Authorization: `Bearer ${token}`,
-    },
-    body: JSON.stringify({ currentPassword }),
-  });
-
-  return response;
+export const requestChangePasswordOTP = async (currentPassword) => {
+  const response = await apiClient.post(`${API_BASE}/change-password-otp`, { currentPassword });
+  return response.data;
 };
 
 /**
@@ -280,7 +184,6 @@ export const requestChangePasswordOTP = async (token, currentPassword) => {
  * 
  * Changes user's password after OTP verification
  * 
- * @param {string} token - JWT token
  * @param {string} otp - OTP from email
  * @param {string} newPassword - New password
  * @param {string} confirmPassword - Confirm new password
@@ -288,20 +191,13 @@ export const requestChangePasswordOTP = async (token, currentPassword) => {
  * 
  * Backend endpoint: POST /api/auth/change-password
  */
-export const changePassword = async (token, otp, newPassword, confirmPassword) => {
-  const response = await apiCall('/change-password', {
-    method: 'POST',
-    headers: {
-      Authorization: `Bearer ${token}`,
-    },
-    body: JSON.stringify({
-      otp,
-      newPassword,
-      confirmPassword,
-    }),
+export const changePassword = async (otp, newPassword, confirmPassword) => {
+  const response = await apiClient.post(`${API_BASE}/change-password`, {
+    otp,
+    newPassword,
+    confirmPassword,
   });
-
-  return response;
+  return response.data;
 };
 
 // ==========================================

@@ -1,5 +1,6 @@
 const Request = require('../models/Request');
 const Task = require('../models/Task');
+const ActivityLog = require('../models/ActivityLog');
 const { createNotification } = require('./notificationController');
 
 // @desc    Create a new request to help with a task
@@ -81,11 +82,27 @@ exports.createRequest = async (req, res) => {
         request: request._id,
         task: taskId,
         actor: applicantId,
-        message: `${request.applicant.name} wants to help with your task "${task.title}"`
+        message: `${request.applicant.name} wants to help with your task "${task.title}"`,
+        io: req.app.get('io')
       });
+
+      // Send email notification
+      const { sendRequestReceivedEmail } = require('../utils/sendEmail');
+      await sendRequestReceivedEmail(request.taskOwner.email, request.taskOwner.name, request.applicant.name, task.title);
     } catch (notifError) {
-      console.error('Error creating notification:', notifError);
-      // Don't fail the request if notification fails
+      console.error('Error creating notification/email:', notifError);
+    }
+
+    // Create activity log
+    try {
+      await ActivityLog.create({
+        user: applicantId,
+        action: 'request_sent',
+        details: `Sent request for task: ${task.title}`,
+        metadata: { taskId: task._id, requestId: request._id }
+      });
+    } catch (logError) {
+      console.error('Error creating activity log:', logError);
     }
 
     res.status(201).json({
@@ -201,6 +218,18 @@ exports.updateRequestStatus = async (req, res) => {
     }
     await request.save();
 
+    // If request is accepted, update the task status and assignedHelper
+    if (status === 'accepted') {
+      const task = await Task.findById(request.task);
+      if (task) {
+        task.status = 'accepted';
+        task.assignedHelper = request.applicant;
+        await task.save();
+
+        // Task updated successfully
+      }
+    }
+
     // Populate fields for response
     await request.populate([
       { path: 'task', select: 'title description location startDate startTime' },
@@ -221,11 +250,29 @@ exports.updateRequestStatus = async (req, res) => {
         request: request._id,
         task: request.task._id,
         actor: req.user.id,
-        message: notificationMessage
+        message: notificationMessage,
+        io: req.app.get('io')
       });
+
+      if (status === 'accepted') {
+        // Send email notification
+        const { sendRequestAcceptedEmail } = require('../utils/sendEmail');
+        await sendRequestAcceptedEmail(request.applicant.email, request.applicant.name, request.taskOwner.name, request.task.title);
+      }
     } catch (notifError) {
-      console.error('Error creating notification:', notifError);
-    
+      console.error('Error creating notification/email:', notifError);
+    }
+
+    // Create activity log
+    try {
+      await ActivityLog.create({
+        user: req.user.id,
+        action: status === 'accepted' ? 'request_accepted' : 'request_rejected',
+        details: `${status === 'accepted' ? 'Accepted' : 'Rejected'} request from ${request.applicant.name} for task: ${request.task.title}`,
+        metadata: { taskId: request.task._id, requestId: request._id, applicantId: request.applicant._id }
+      });
+    } catch (logError) {
+      console.error('Error creating activity log:', logError);
     }
 
     res.status(200).json({

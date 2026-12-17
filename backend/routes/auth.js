@@ -13,7 +13,7 @@ const {
   requestChangePasswordOTP,
   changePassword
 } = require('../controllers/authController');
-const { protect } = require('../middleware/auth');
+const protect = require('../middleware/auth');
 
 // Public routes (no authentication required)
 router.post('/signup', signup);

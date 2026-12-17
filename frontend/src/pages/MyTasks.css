@@ -170,8 +170,14 @@
   box-shadow: 0 1px 3px rgba(0, 0, 0, 0.1);
 }
 
-.task-status-badge {
-  display: none;
+.status-badge {
+  padding: 0.375rem 0.75rem;
+  border-radius: 0.375rem;
+  font-size: 0.75rem;
+  font-weight: 700;
+  color: white;
+  text-transform: uppercase;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.1);
 }
 
 /* Task Content */
@@ -233,31 +239,46 @@
 /* Task Actions */
 .my-task-actions {
   display: flex;
-  gap: 0.5rem;
-  margin-top: 1rem;
-  padding-top: 1rem;
+  align-items: center;
+  gap: 10px;
+  margin-top: 12px;
+  padding-top: 12px;
   border-top: 1px solid #f3f4f6;
+  flex-wrap: wrap;
 }
 
 .task-action-btn {
-  flex: 1;
-  padding: 0.5rem 0.875rem;
-  border-radius: 0.375rem;
-  font-size: 0.8125rem;
+  padding: 7px 14px;
+  border-radius: 8px;
+  font-size: 0.875rem;
   font-weight: 500;
   border: none;
   cursor: pointer;
-  transition: all 0.15s ease;
-  display: flex;
+  transition: all 0.18s ease;
+  display: inline-flex;
   align-items: center;
-  justify-content: center;
-  gap: 0.375rem;
+  gap: 6px;
+  text-decoration: none;
+  white-space: nowrap;
 }
 
 .task-action-btn svg {
   width: 15px;
   height: 15px;
   stroke-width: 2;
+}
+
+.task-action-btn.edit-btn {
+  background: #eef2ff;
+  color: #4338ca;
+  border: 1px solid #c7d2fe;
+}
+
+.task-action-btn.edit-btn:hover {
+  background: #e0e7ff;
+  border-color: #a5b4fc;
+  transform: translateY(-1px);
+  box-shadow: 0 2px 8px rgba(67, 56, 202, 0.15);
 }
 
 .task-action-btn.view-btn {
@@ -272,15 +293,48 @@
   border-color: #d1d5db;
 }
 
+.task-action-btn.complete-btn {
+  background: #3b82f6;
+  color: white;
+}
+
+.task-action-btn.complete-btn:hover {
+  background: #2563eb;
+}
+
+.task-action-btn.review-btn {
+  background: #8b5cf6;
+  color: white;
+}
+
+.task-action-btn.review-btn:hover {
+  background: #7c3aed;
+}
+
 .task-action-btn.delete-btn {
-  background: white;
+  background: #fff1f2;
   color: #dc2626;
   border: 1px solid #fecaca;
 }
 
 .task-action-btn.delete-btn:hover {
-  background: #fef2f2;
+  background: #ffe4e6;
   border-color: #fca5a5;
+  transform: translateY(-1px);
+  box-shadow: 0 2px 8px rgba(220, 38, 38, 0.15);
+}
+
+.task-action-btn.pay-btn {
+  background: #ecfdf5;
+  color: #059669;
+  border: 1px solid #6ee7b7;
+}
+
+.task-action-btn.pay-btn:hover {
+  background: #d1fae5;
+  border-color: #34d399;
+  transform: translateY(-1px);
+  box-shadow: 0 2px 8px rgba(5, 150, 105, 0.15);
 }
 
 /* Responsive Design */
@@ -327,4 +381,3 @@
     gap: 0.5rem;
   }
 }
-

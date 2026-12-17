@@ -1,16 +1,11 @@
 const nodemailer = require('nodemailer');
 
-/**
- * Send email using NodeMailer
- * @param {Object} options - Email options (to, subject, text, html)
- */
 const sendEmail = async (options) => {
   try {
-    // Create transporter
     const transporter = nodemailer.createTransport({
       host: process.env.EMAIL_HOST,
       port: process.env.EMAIL_PORT,
-      secure: false, // true for 465, false for other ports like 587
+      secure: false,
       auth: {
         user: process.env.EMAIL_USER,
         pass: process.env.EMAIL_PASS
@@ -20,10 +15,8 @@ const sendEmail = async (options) => {
       }
     });
 
-    // Verify connection
     await transporter.verify();
 
-    // Email options
     const mailOptions = {
       from: process.env.EMAIL_FROM,
       to: options.to,
@@ -32,31 +25,21 @@ const sendEmail = async (options) => {
       html: options.html
     };
 
-    // Send email
     const info = await transporter.sendMail(mailOptions);
-    
+    console.log('✅ Email sent successfully to:', options.to);
     return { success: true, messageId: info.messageId };
-    
+
   } catch (error) {
-    console.error('❌ Email sending failed:');
-    console.error('Error message:', error.message);
-    console.error('Error code:', error.code);
-    console.error('Full error:', error);
+    console.error('❌ Email sending failed:', error.message);
     throw new Error(`Email could not be sent: ${error.message}`);
   }
 };
 
-/**
- * Send OTP email
- * @param {String} email - Recipient email
- * @param {String} name - Recipient name
- * @param {String} otp - OTP code
- */
 const sendOTPEmail = async (email, name, otp) => {
   const subject = 'Your OTP for HireHelper Registration';
-  
+
   const text = `Hello ${name},\n\nYour OTP for HireHelper registration is: ${otp}\n\nThis OTP will expire in 10 minutes.\n\nIf you didn't request this, please ignore this email.\n\nBest regards,\nHireHelper Team`;
-  
+
   const html = `
     <div style="font-family: Arial, sans-serif; padding: 20px; max-width: 600px; margin: 0 auto;">
       <h2 style="color: #4169E1;">Welcome to HireHelper!</h2>
@@ -77,7 +60,7 @@ const sendOTPEmail = async (email, name, otp) => {
       </p>
     </div>
   `;
-  
+
   await sendEmail({
     to: email,
     subject,
@@ -86,17 +69,11 @@ const sendOTPEmail = async (email, name, otp) => {
   });
 };
 
-/**
- * Send Password Reset email
- * @param {String} email - Recipient email
- * @param {String} name - Recipient name
- * @param {String} otp - Reset OTP code
- */
 const sendPasswordResetEmail = async (email, name, otp) => {
   const subject = 'Reset Your HireHelper Password';
-  
+
   const text = `Hello ${name},\n\nWe received a request to reset your HireHelper password.\n\nYour password reset OTP is: ${otp}\n\nThis OTP will expire in 10 minutes.\n\nIf you didn't request this, please ignore this email and your password will remain unchanged.\n\nBest regards,\nHireHelper Team`;
-  
+
   const html = `
     <div style="font-family: Arial, sans-serif; padding: 20px; max-width: 600px; margin: 0 auto;">
       <h2 style="color: #4169E1;">Password Reset Request</h2>
@@ -119,7 +96,7 @@ const sendPasswordResetEmail = async (email, name, otp) => {
       </p>
     </div>
   `;
-  
+
   await sendEmail({
     to: email,
     subject,
@@ -128,17 +105,11 @@ const sendPasswordResetEmail = async (email, name, otp) => {
   });
 };
 
-/**
- * Send Change Password OTP email
- * @param {String} email - Recipient email
- * @param {String} name - Recipient name
- * @param {String} otp - OTP code for password change verification
- */
 const sendChangePasswordOTPEmail = async (email, name, otp) => {
   const subject = 'Verify Your Password Change - HireHelper';
-  
+
   const text = `Hello ${name},\n\nWe received a request to change your HireHelper account password.\n\nYour verification OTP is: ${otp}\n\nThis OTP will expire in 10 minutes.\n\nIf you didn't request this change, please secure your account immediately.\n\nBest regards,\nHireHelper Team`;
-  
+
   const html = `
     <div style="font-family: Arial, sans-serif; padding: 20px; max-width: 600px; margin: 0 auto;">
       <h2 style="color: #4169E1;">Password Change Verification</h2>
@@ -161,7 +132,7 @@ const sendChangePasswordOTPEmail = async (email, name, otp) => {
       </p>
     </div>
   `;
-  
+
   await sendEmail({
     to: email,
     subject,
@@ -170,5 +141,79 @@ const sendChangePasswordOTPEmail = async (email, name, otp) => {
   });
 };
 
-module.exports = { sendEmail, sendOTPEmail, sendPasswordResetEmail, sendChangePasswordOTPEmail };
+const sendTaskCreatedEmail = async (email, name, taskTitle) => {
+  const subject = 'Your Task was Posted Successfully - HireHelper';
+  const html = `
+    <div style="font-family: Arial, sans-serif; padding: 20px;">
+      <h2 style="color: #4f46e5;">Task Posted!</h2>
+      <p>Hello <strong>${name}</strong>,</p>
+      <p>Your task "<strong>${taskTitle}</strong>" is now live on HireHelper.</p>
+      <p>We'll notify you as soon as someone requests to help.</p>
+    </div>
+  `;
+  await sendEmail({ to: email, subject, html, text: `Hello ${name}, your task "${taskTitle}" was posted successfully.` });
+};
 
+const sendRequestReceivedEmail = async (email, ownerName, applicantName, taskTitle) => {
+  const subject = 'New Request Received - HireHelper';
+  const html = `
+    <div style="font-family: Arial, sans-serif; padding: 20px;">
+      <h2 style="color: #4f46e5;">New Help Request!</h2>
+      <p>Hello <strong>${ownerName}</strong>,</p>
+      <p><strong>${applicantName}</strong> has requested to help with your task: "<strong>${taskTitle}</strong>".</p>
+      <p>Visit your dashboard to view the request.</p>
+    </div>
+  `;
+  await sendEmail({ to: email, subject, html, text: `Hello ${ownerName}, ${applicantName} has requested to help with "${taskTitle}".` });
+};
+
+const sendRequestAcceptedEmail = async (email, applicantName, ownerName, taskTitle) => {
+  const subject = 'Your Request was Accepted! - HireHelper';
+  const html = `
+    <div style="font-family: Arial, sans-serif; padding: 20px;">
+      <h2 style="color: #10b981;">Request Accepted!</h2>
+      <p>Hello <strong>${applicantName}</strong>,</p>
+      <p>Good news! <strong>${ownerName}</strong> accepted your request to help with "<strong>${taskTitle}</strong>".</p>
+      <p>Please coordinate with the owner to complete the task.</p>
+    </div>
+  `;
+  await sendEmail({ to: email, subject, html, text: `Hello ${applicantName}, your request for "${taskTitle}" was accepted by ${ownerName}.` });
+};
+
+const sendTaskCompletedEmail = async (email, name, taskTitle) => {
+  const subject = 'Task Marked as Completed - HireHelper';
+  const html = `
+    <div style="font-family: Arial, sans-serif; padding: 20px;">
+      <h2 style="color: #4f46e5;">Task Completed!</h2>
+      <p>Hello <strong>${name}</strong>,</p>
+      <p>The task "<strong>${taskTitle}</strong>" has been marked as completed.</p>
+      <p>If you are the owner, you can now proceed with the payment.</p>
+    </div>
+  `;
+  await sendEmail({ to: email, subject, html, text: `Hello ${name}, the task "${taskTitle}" is completed.` });
+};
+
+const sendPaymentSuccessEmail = async (email, name, amount, taskTitle) => {
+  const subject = 'Payment Successful - HireHelper';
+  const html = `
+    <div style="font-family: Arial, sans-serif; padding: 20px;">
+      <h2 style="color: #10b981;">Payment Received!</h2>
+      <p>Hello <strong>${name}</strong>,</p>
+      <p>A payment of <strong>₹${amount}</strong> for the task "<strong>${taskTitle}</strong>" was successful.</p>
+      <p>Thank you for using HireHelper!</p>
+    </div>
+  `;
+  await sendEmail({ to: email, subject, html, text: `Hello ${name}, payment of ₹${amount} for "${taskTitle}" was successful.` });
+};
+
+module.exports = {
+  sendEmail,
+  sendOTPEmail,
+  sendPasswordResetEmail,
+  sendChangePasswordOTPEmail,
+  sendTaskCreatedEmail,
+  sendRequestReceivedEmail,
+  sendRequestAcceptedEmail,
+  sendTaskCompletedEmail,
+  sendPaymentSuccessEmail
+};

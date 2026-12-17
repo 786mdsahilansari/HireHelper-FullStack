@@ -1,11 +1,14 @@
 import { useState } from 'react';
-import { useNavigate } from 'react-router-dom';
-import toast from 'react-hot-toast';
 import { createTask } from '../api/taskAPI';
+import { useNavigate } from "react-router-dom";
+import toast from 'react-hot-toast';
 import './AddTask.css';
+import LocationSelector from '../components/LocationSelector';
+
 
 const AddTask = () => {
   const navigate = useNavigate();
+  const [loading, setLoading] = useState(false);
   const [formData, setFormData] = useState({
     title: '',
     description: '',
@@ -15,7 +18,8 @@ const AddTask = () => {
     endDate: '',
     endTime: '',
     category: '',
-    picture: null
+    picture: null,
+    locationCoordinates: null
   });
 
   const handleChange = (e) => {
@@ -63,7 +67,9 @@ const AddTask = () => {
 
   const handleSubmit = (e) => {
     e.preventDefault();
-    
+
+    if (loading) return;
+
     // Validation
     if (!formData.title.trim()) {
       toast.error('Please enter a task title');
@@ -90,7 +96,7 @@ const AddTask = () => {
     if (formData.endDate && formData.endTime) {
       const startDateTime = new Date(`${formData.startDate}T${formData.startTime}`);
       const endDateTime = new Date(`${formData.endDate}T${formData.endTime}`);
-      
+
       if (endDateTime <= startDateTime) {
         toast.error('End date/time must be after start date/time');
         return;
@@ -112,8 +118,8 @@ const AddTask = () => {
   };
 
   const saveTask = async (imageUrl) => {
+    setLoading(true);
     try {
-      // Create task object for API
       const taskData = {
         title: formData.title,
         description: formData.description,
@@ -124,21 +130,32 @@ const AddTask = () => {
         endTime: formData.endTime || undefined,
         category: formData.category || undefined,
         imageUrl: imageUrl || undefined,
+        locationCoordinates: formData.locationCoordinates
       };
 
-      // Call backend API to create task
       await createTask(taskData);
 
-      // Show success message
-      toast.success('Task created successfully!');
+      toast.success('Task posted successfully!');
 
-      // Navigate to My Tasks page
-      setTimeout(() => {
-        navigate('/dashboard/my-tasks');
-      }, 500);
+      setFormData({
+        title: '',
+        description: '',
+        location: '',
+        startDate: '',
+        startTime: '',
+        endDate: '',
+        endTime: '',
+        category: '',
+        picture: null,
+        locationCoordinates: null
+      });
+
+      navigate('/dashboard/my-tasks');
     } catch (error) {
       console.error('Error creating task:', error);
-      toast.error(error.message || 'Failed to create task');
+      toast.error(error.message || 'Failed to post task');
+    } finally {
+      setLoading(false);
     }
   };
 
@@ -149,7 +166,7 @@ const AddTask = () => {
   return (
     <div className="add-task-page">
       <div className="add-task-container">
-       
+
 
         <form onSubmit={handleSubmit} className="add-task-form">
           {/* Task Title */}
@@ -180,9 +197,8 @@ const AddTask = () => {
             />
           </div>
 
-          {/* Location */}
           <div className="form-group">
-            <label htmlFor="location">Location</label>
+            <label htmlFor="location">Text Location</label>
             <input
               type="text"
               id="location"
@@ -191,6 +207,13 @@ const AddTask = () => {
               onChange={handleChange}
               placeholder="e.g., Downtown Seattle, WA or specific address"
               required
+            />
+          </div>
+
+          <div className="form-group">
+            <label>Map Location</label>
+            <LocationSelector
+              onLocationChange={(coords) => setFormData(prev => ({ ...prev, locationCoordinates: coords }))}
             />
           </div>
 
@@ -304,8 +327,8 @@ const AddTask = () => {
             <button type="button" className="btn-cancel" onClick={handleCancel}>
               Cancel
             </button>
-            <button type="submit" className="btn-submit">
-              Post Task
+            <button type="submit" className="btn-submit" disabled={loading}>
+              {loading ? 'Posting...' : 'Post Task'}
             </button>
           </div>
         </form>

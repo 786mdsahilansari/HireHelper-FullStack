@@ -164,6 +164,22 @@
   cursor: not-allowed;
 }
 
+.rate-btn {
+  padding: 8px 16px;
+  background: #667eea;
+  color: white;
+  border: none;
+  border-radius: 5px;
+  font-size: 13px;
+  font-weight: 500;
+  cursor: pointer;
+  transition: all 0.2s;
+}
+
+.rate-btn:hover {
+  background: #5568d3;
+}
+
 /* Status Messages */
 .accepted-message {
   margin-top: 15px;
